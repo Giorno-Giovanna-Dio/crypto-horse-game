@@ -4,11 +4,27 @@ import { createSwarm } from './particles.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// Names sit outside the clock, so keep them short enough to stay on screen.
+const short = (n) => ([...n].length > 8 ? [...n].slice(0, 7).join('') + '…' : n);
 const known = new Set(); // edges already drawn, so only new ones animate
 let lastV = -1;
 let first = true;
 
 // 3B particle horse: on each new thread, everyone's dots swarm into a horse.
+// Guard: shrink any name that would poke out of the frame, whatever its length or
+// the screen's font size. Runs after each render and on resize.
+function fitLabels() {
+  document.querySelectorAll('#web .node text').forEach((t) => {
+    t.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(t).fontSize);
+    for (let b = t.getBBox(); (b.x < -496 || b.x + b.width > 496) && size > 12; b = t.getBBox()) {
+      size *= 0.9;
+      t.style.fontSize = size + 'px';
+    }
+  });
+}
+addEventListener('resize', fitLabels);
+
 let seats = []; // [{x, y, color}] in SVG units (viewBox -500..500)
 let seatEdges = []; // [[i, j]] into seats
 const web = $('.web');
@@ -85,7 +101,7 @@ function render({ players, edges }) {
       const hot = fresh.some(([u, v]) => u === p.id || v === p.id);
       return `<g class="node${hot ? ' hot' : ''}">
         <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${p.color}"/>
-        <text x="${lx.toFixed(1)}" y="${(ly + 6).toFixed(1)}" text-anchor="${anchor}">${esc(p.name)}<tspan dx="6" class="n">${p.n}</tspan></text>
+        <text x="${lx.toFixed(1)}" y="${(ly + 6).toFixed(1)}" text-anchor="${anchor}">${esc(short(p.name))}<tspan dx="6" class="n">${p.n}</tspan></text>
       </g>`;
     })
     .join('');
@@ -94,6 +110,7 @@ function render({ players, edges }) {
     <circle r="460" class="rim"/><circle r="430" class="rim2"/>${ticks}
     <text y="-6" class="clock">${edges.length}</text><text y="34" class="clock-sub">條紅線 threads</text>
     ${threads}${nodes}`;
+  fitLabels();
 
   $('#rank').innerHTML = [...players]
     .sort((a, b) => b.n - a.n || a.joined - b.joined)
