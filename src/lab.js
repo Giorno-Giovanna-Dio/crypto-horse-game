@@ -13,7 +13,7 @@ Object.entries(PALETTES).forEach(([key, p], n) => {
   const fig = document.createElement('figure');
   fig.className = 'demo paper' + (key === PALETTE ? ' current' : '');
   fig.innerHTML = `
-    <figcaption><b>0${'ABC'[n]} ${p.name.split(' ')[0]}</b> ${p.name.split(' ').slice(1).join(' ')}${key === PALETTE ? ' <em>· 遊戲目前使用</em>' : ''}</figcaption>
+    <figcaption><b>0${'ABCD'[n]} ${p.name.split(' ')[0]}</b> ${p.name.split(' ').slice(1).join(' ')}${key === PALETTE ? ' <em>· 遊戲目前使用</em>' : ''}</figcaption>
     <div class="stage-box">${horseSVG(twelve(p.colors), { uid: 'pal' + n })}</div>
     <div class="chips">${p.colors.map((c, i) => `<span style="--c:${c}" title="${p.names[i]}"><i></i>${p.names[i]}</span>`).join('')}</div>`;
   palBox.appendChild(fig);

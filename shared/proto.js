@@ -4,9 +4,14 @@
 
 export const PROTO = 'crypto-horse:v1';
 export const GOAL = 12; // PIF12: twelve red threads
-// Thread palettes, all warm so a fully wrapped horse reads as one piece.
-// Each list runs dark to light so neighbouring friends still look different.
+// Thread palettes. "original" (many colours, one per friend) is what the game uses;
+// the warm ones stay as options in /lab.
 export const PALETTES = {
+  original: {
+    name: '繽紛 Original',
+    colors: ['#c8312a', '#c99b4e', '#2f4a7a', '#3f7a5c', '#7a3f6b', '#d9692b', '#2a7a7a', '#231f1c'],
+    names: ['朱紅', '金', '靛藍', '翠綠', '紫', '橘', '青', '墨'],
+  },
   vermilion: {
     name: '朱金 Vermilion & gold',
     colors: ['#8f1d17', '#c8312a', '#e0533c', '#d9692b', '#e5913f', '#c99b4e', '#a8742f', '#6e3a2a'],
@@ -23,12 +28,18 @@ export const PALETTES = {
     names: ['磚', '陶', '駝', '沙', '茶', '棕', '豆紅', '麥'],
   },
 };
-export const PALETTE = 'vermilion';
+export const PALETTE = 'original';
 export const COLORS = PALETTES[PALETTE].colors;
 export const COLOR_NAMES = PALETTES[PALETTE].names;
-// Players who joined before the palette change keep their slot in the new palette.
-const LEGACY = ['#c8312a', '#c99b4e', '#2f4a7a', '#3f7a5c', '#7a3f6b', '#d9692b', '#2a7a7a', '#231f1c'];
-export const fixColor = (c) => (COLORS.includes(c) ? c : COLORS[Math.max(0, LEGACY.indexOf(c))]);
+// A colour from another palette keeps its slot (1st, 2nd, ...) in the current one.
+export const fixColor = (c) => {
+  if (COLORS.includes(c)) return c;
+  for (const p of Object.values(PALETTES)) {
+    const i = p.colors.indexOf(c);
+    if (i >= 0) return COLORS[i];
+  }
+  return COLORS[0];
+};
 
 export const msg = (kind, ...parts) => [PROTO, kind, ...parts].join('|');
 
