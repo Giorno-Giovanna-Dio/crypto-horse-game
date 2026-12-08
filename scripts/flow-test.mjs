@@ -35,6 +35,15 @@ const ok = (label) => checks.push(label);
 const david = await player('David');
 const jason = await player('Jason');
 
+// 0. Everyone gets a short number that finds them (plan B for typing by hand).
+const dMe = (await get({ a: 'me', id: david.id })).me;
+assert.match(dMe.code, /^\d{3,4}$/);
+assert.equal((await get({ a: 'code', c: dMe.code })).player.id, david.id);
+assert.equal((await get({ a: 'code', c: '0000' })).error, 'no horse with that number');
+const jMe = (await get({ a: 'me', id: jason.id })).me;
+assert.notEqual(jMe.code, dMe.code);
+ok('short number codes are unique and look up the right horse');
+
 // 1. Request -> pending, shows in Jason's inbox.
 assert.equal((await request(david, jason)).status, 'pending');
 assert.equal((await get({ a: 'me', id: jason.id })).inbox.length, 1);

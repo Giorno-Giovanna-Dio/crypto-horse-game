@@ -1,7 +1,8 @@
 import './style.css';
 import QRCode from 'qrcode';
-import { COLORS, COLOR_NAMES, GOAL, msg, newKeys, sign, verify } from '../shared/proto.js';
-import { horseSVG, stageOf } from './horse.js';
+import { COLORS, COLOR_NAMES, GOAL, fixColor, msg, newKeys, sign, verify } from '../shared/proto.js';
+import { horseSVG, setupUnravel, stageOf } from './horse.js';
+import { holdButton, holdToTie } from './hold.js';
 import { questionFor } from './questions.js';
 
 // ---------- tiny helpers ----------
@@ -52,6 +53,7 @@ const parseScan = (text) => {
 
 // ---------- state ----------
 let me = LS.get('me', null); // { id, pub, jwk, name, ask, color } — private key never leaves the phone
+if (me && !COLORS.includes(me.color)) me.color = fixColor(me.color); // palette changed since sign-up
 let state = null; // latest server view of me
 let seen = new Set(LS.get('seen', []));
 let lastVer = -1;
@@ -176,9 +178,10 @@ function renderHome(animate = -1) {
         <div><p class="eyebrow">${esc(state.me.name)} 的馬</p><h2 class="serif">${stage.name} <small>${stage.en}</small></h2></div>
         <p class="count"><b>${n}</b><span>/ ${GOAL}</span></p>
       </div>
-      <div class="horse-wrap">${horseSVG(friends.map((f) => f.color), { animate, uid: 'me' })}</div>
+      <div class="horse-wrap${n ? ' tappable' : ''}">${horseSVG(friends.map((f) => f.color), { animate, uid: 'me' })}</div>
       <div class="knots">${knots}</div>
       <p class="hint">${hint}</p>
+      ${n ? '<p class="tap-hint">點一下馬，看看是誰的線 · Tap the horse to see whose threads</p>' : ''}
     </article>
     <div class="actions">
       <button class="btn primary" id="qr">我的 QR</button>
@@ -196,12 +199,22 @@ function renderHome(animate = -1) {
         </li>`).join('')}
     </ul>
     <footer class="foot">
-      <p>我的代碼 <code>${esc(me.id)}</code></p>
+      <p>我的號碼 <b class="mycode">${esc(state.me.code || '—')}</b> · 相機不能用時，請對方輸入這個號碼</p>
       <p><a href="/board">看全場紅線牆 →</a></p>
     </footer>
   </section>`;
   $('#qr').onclick = openQR;
   $('#scan').onclick = openScan;
+  if (n) {
+    // 1A exploded view: tap the horse to see each friend's band with their name.
+    const svg = app.querySelector('.horse-wrap svg');
+    const toggle = setupUnravel(svg, {
+      names: friends.map((f) => f.name),
+      colors: friends.map((f) => f.color),
+      viewBox: '-24 -24 368 280',
+    });
+    svg.addEventListener('click', toggle);
+  }
   checkProofs();
 }
 
@@ -253,7 +266,8 @@ async function openQR() {
     <div class="qr-card" style="--c:${me.color}"><div id="qrbox"></div></div>
     <h3 class="serif">${esc(me.name)}</h3>
     ${me.ask ? `<p class="ask">問我關於：${esc(me.ask)}</p>` : ''}
-    <p class="fine">對方用手機相機或遊戲裡的「掃描」都可以。<br/>代碼 <code>${esc(me.id)}</code></p>
+    <p class="code-big"><span>我的號碼 · My number</span><b>${esc(state?.me.code || '—')}</b></p>
+    <p class="fine">對方用手機相機或遊戲裡的「掃描」都可以。<br/>掃不到時，請對方在「掃描」裡輸入上面的號碼。</p>
     <button class="btn" data-close>關閉</button>`);
   el.querySelector('#qrbox').innerHTML = await QRCode.toString(meetUrl(me.id), {
     type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#231f1cff', light: '#00000000' },
@@ -271,13 +285,23 @@ async function openScan() {
   const el = openSheet('scan', `
     <p class="eyebrow">對準對方的 QR · Point at their QR</p>
     <div class="viewfinder"><video playsinline muted></video><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><p class="cam-msg">開啟相機中…</p></div>
-    <form class="manual"><input name="code" placeholder="或輸入對方代碼" autocomplete="off" /><button class="btn">送出</button></form>
+    <form class="manual"><input name="code" inputmode="numeric" pattern="[0-9]*" maxlength="12" placeholder="掃不到？輸入對方的號碼" autocomplete="off" /><button class="btn">送出</button></form>
     <button class="btn ghost" data-close>取消</button>`);
-  el.querySelector('.manual').onsubmit = (e) => {
+  el.querySelector('.manual').onsubmit = async (e) => {
     e.preventDefault();
-    const id = parseScan(new FormData(e.target).get('code') || '');
+    const raw = String(new FormData(e.target).get('code') || '').trim();
+    // Plan B: a short number someone read out loud. Old long codes still work.
+    if (/^\d{3,4}$/.test(raw)) {
+      try {
+        const { player } = await api.get({ a: 'code', c: raw });
+        return sendRequest(player.id);
+      } catch {
+        return toast(`找不到號碼 ${raw} 的馬，再確認一次`);
+      }
+    }
+    const id = parseScan(raw);
     if (id) sendRequest(id);
-    else toast('代碼看起來不對');
+    else toast('號碼是 3 到 4 位數字');
   };
   const video = el.querySelector('video');
   const camMsg = el.querySelector('.cam-msg');
@@ -288,7 +312,7 @@ async function openScan() {
     await video.play();
     camMsg.remove();
   } catch {
-    camMsg.textContent = '無法開啟相機。可以用手機內建相機掃，或輸入代碼。';
+    camMsg.textContent = '無法開啟相機。可以用手機內建相機掃，或輸入對方的號碼。';
     return;
   }
   let detect;
@@ -363,20 +387,28 @@ function showRequest(p) {
     <p class="lead">想跟你綁一條紅線</p>
     <div class="row">
       <button class="btn ghost" id="later">先不要</button>
-      <button class="btn primary" id="tie">綁上</button>
-    </div>`, () => dismissed.add(p.id));
-  $('#tie').onclick = async () => {
-    $('#tie').disabled = true;
+      ${holdButton('按住綁上')}
+    </div>
+    <p class="fine">按住，等紅線繞一圈 · Hold until the thread goes all the way round</p>`, () => dismissed.add(p.id));
+  const tie = layer.querySelector('.hold-btn');
+  tie.id = 'tie';
+  holdToTie(tie, async () => {
+    tie.disabled = true;
     try {
       const ts = Date.now();
       const sig = await sign(me.jwk, msg('accept', p.id, me.id, p.ts, ts));
-      await api.post({ action: 'respond', from: p.id, to: me.id, accept: true, ts, sig });
+      await Promise.all([
+        api.post({ action: 'respond', from: p.id, to: me.id, accept: true, ts, sig }),
+        new Promise((r) => setTimeout(r, 380)), // let the "tied" pop show before the sheet closes
+      ]);
       closeSheet();
       await loadState();
     } catch (err) {
+      tie.disabled = false;
+      tie.classList.remove('done');
       toast('失敗：' + err.message);
     }
-  };
+  });
   $('#later').onclick = async () => {
     dismissed.add(p.id);
     closeSheet();

@@ -96,3 +96,39 @@ export function horseSVG(colors, { animate = -1, uid = 'h' } = {}) {
 
 // Shapes reused by the particle board.
 export const SHAPES = { BODY, LEGS, TAIL };
+
+// "Unravel": tap the horse and each friend's band slides out with their name.
+// mode 'explode' = exploded diagram (used in the game), 'peel' = strips float up (lab only).
+export function setupUnravel(svg, { names, colors, mode = 'explode', viewBox = '-30 -30 380 300' }) {
+  svg.classList.add('unravel', 'mode-' + mode);
+  svg.setAttribute('viewBox', viewBox);
+  const NS = 'http://www.w3.org/2000/svg';
+  const labels = document.createElementNS(NS, 'g');
+  labels.setAttribute('class', 'labels');
+  svg.appendChild(labels);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+  svg.querySelectorAll('.band').forEach((g) => {
+    const i = +g.dataset.i, slot = +g.dataset.slot, cx = +g.dataset.cx;
+    const up = slot % 2 === 0;
+    const explode = mode === 'explode';
+    const dx = explode ? (slot - 5.5) * 9 : (slot - 5.5) * 4;
+    const dy = explode ? (up ? -6 : 6) : -70 - (slot % 3) * 14;
+    const r = explode ? 0 : (slot - 5.5) * 2.2;
+    g.style.setProperty('--dx', dx + 'px');
+    g.style.setProperty('--dy', dy + 'px');
+    g.style.setProperty('--r', r + 'deg');
+    g.style.setProperty('--k', i % GOAL);
+    if (i >= GOAL) return; // second-layer bands share a slot; label only the first wrap
+    const lx = cx + dx;
+    const ly = explode ? (up ? -14 : 238) : 226;
+    const line = explode
+      ? `<line x1="${lx}" y1="${up ? 30 + dy : 150 + dy}" x2="${lx}" y2="${up ? ly + 4 : ly - 14}"/>`
+      : '';
+    const text = explode
+      ? `<text x="${lx}" y="${ly}" fill="${colors[i]}" text-anchor="middle">${esc(names[i])}</text>`
+      : `<text x="${lx}" y="${ly}" fill="${colors[i]}" transform="rotate(40 ${lx} ${ly})">${esc(names[i])}</text>`;
+    labels.insertAdjacentHTML('beforeend', `<g class="label" style="--k:${i}">${line}${text}</g>`);
+  });
+  return () => svg.classList.toggle('open');
+}
