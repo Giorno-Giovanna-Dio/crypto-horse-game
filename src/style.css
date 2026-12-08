@@ -247,11 +247,14 @@ input:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(200, 49, 42, 
 /* ---------- celebration ---------- */
 .celebrate {
   position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 24px 20px; text-align: center; color: var(--paper);
+  padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); text-align: center; color: var(--paper);
+  justify-content: flex-start; overflow-y: auto; /* short or sideways screens scroll instead of cutting off */
   background: radial-gradient(90% 60% at 50% 35%, #26304a 0%, var(--night) 70%);
   opacity: 0; transition: opacity 0.4s var(--ease);
 }
 .celebrate::before { content: ""; position: absolute; inset: 0; background: var(--grain); opacity: 0.5; pointer-events: none; }
+.celebrate > :first-child { margin-top: auto; } /* centres when it fits, scrolls from the top when it does not */
+.celebrate > :last-child { margin-bottom: auto; }
 .celebrate.in { opacity: 1; }
 .celebrate.out { opacity: 0; }
 .celebrate .eyebrow { color: rgba(243, 235, 219, 0.65); }
