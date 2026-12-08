@@ -11,21 +11,21 @@
     <header class="b-top">
       <a class="brand" href="/">PIF12</a>
       <div class="b-title">
-        <h1>紅線牆</h1>
-        <p><b id="nThreads">0</b> 條紅線 · <b id="nHorses">0</b> 匹馬</p>
+        <h1 data-t="boardTitle">紅線牆</h1>
+        <p data-t="boardCount"><b id="nThreads">0</b> 條紅線 · <b id="nHorses">0</b> 匹馬</p>
       </div>
-      <a class="pill dark" href="/">我的馬</a>
+      <div class="b-nav"><a class="pill dark" href="/" data-t="myHorse">我的馬</a><span id="langSlot"></span></div>
     </header>
     <main class="b-main">
       <div class="web"><svg id="web" viewBox="-500 -500 1000 1000" preserveAspectRatio="xMidYMid meet"></svg></div>
       <aside class="b-side">
         <section class="rank">
-          <h2>誰綁最多 <span>Most threads</span></h2>
+          <h2 data-t="most">誰綁最多 <span>Most threads</span></h2>
           <ol id="rank"></ol>
         </section>
         <section class="join">
           <div id="joinQR"></div>
-          <p>掃我加入<br /><span>Scan to join</span></p>
+          <p data-t="join">掃我加入<br /><span>Scan to join</span></p>
         </section>
       </aside>
     </main>

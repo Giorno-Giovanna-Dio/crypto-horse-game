@@ -43,6 +43,9 @@ a { color: var(--red2); }
   display: inline-block; padding: 8px 16px; border-radius: 999px; background: rgba(255, 255, 255, 0.6);
   color: var(--ink); text-decoration: none; font-weight: 600; font-size: 14px; backdrop-filter: blur(6px);
 }
+button.pill { border: 0; font-family: inherit; cursor: pointer; line-height: inherit; }
+.top nav, .b-nav { display: flex; gap: 8px; align-items: center; }
+.lang-btn { min-width: 44px; text-align: center; }
 
 #app { position: relative; z-index: 1; max-width: 460px; margin: 0 auto; padding: 4px 16px 48px; }
 .loading { text-align: center; color: var(--ink2); margin-top: 30vh; font-family: var(--serif); }

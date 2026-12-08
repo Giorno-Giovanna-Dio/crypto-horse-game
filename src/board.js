@@ -2,7 +2,16 @@ import './board.css';
 import QRCode from 'qrcode';
 import { createSwarm } from './particles.js';
 
+import { LANG, langButton, t, wireLang } from './i18n.js';
+
 const $ = (s) => document.querySelector(s);
+// Static board text lives in board.html (Chinese); swap it when the language is English.
+if (LANG === 'en') {
+  document.title = 'Red Thread Board · Crypto Horse';
+  document.querySelectorAll('[data-t]').forEach((el) => (el.innerHTML = t(el.dataset.t)));
+}
+$('#langSlot').outerHTML = langButton('pill dark');
+wireLang();
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // Names sit outside the clock, so keep them short enough to stay on screen.
 const short = (n) => ([...n].length > 8 ? [...n].slice(0, 7).join('') + '…' : n);
@@ -108,7 +117,7 @@ function render({ players, edges }) {
 
   $('#web').innerHTML = `
     <circle r="460" class="rim"/><circle r="430" class="rim2"/>${ticks}
-    <text y="-6" class="clock">${edges.length}</text><text y="34" class="clock-sub">條紅線 threads</text>
+    <text y="-6" class="clock">${edges.length}</text><text y="34" class="clock-sub">${t('clockSub')}</text>
     ${threads}${nodes}`;
   fitLabels();
 
@@ -121,7 +130,7 @@ function render({ players, edges }) {
   if (fresh.length) {
     const [x, y] = fresh[fresh.length - 1];
     const f = $('#feed');
-    f.textContent = `${byId[x]?.name} × ${byId[y]?.name} 綁上紅線`;
+    f.textContent = t('feedTied', { a: byId[x]?.name, b: byId[y]?.name });
     f.classList.remove('on');
     void f.offsetWidth;
     f.classList.add('on');
