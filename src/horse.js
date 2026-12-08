@@ -33,21 +33,24 @@ export function stageOf(n) {
 export function horseSVG(colors, { animate = -1, uid = 'h' } = {}) {
   const n = colors.length;
   const stage = stageOf(n);
-  const lines = [];
   const bandW = (X1 - X0) / GOAL;
 
-  colors.forEach((c, i) => {
+  // Each friend's band is its own <g>, clipped to the body inside the group,
+  // so a band can be moved out on its own (the "unravel" view) and keep its shape.
+  const bands = colors.map((c, i) => {
     const band = BAND_ORDER[i % GOAL];
     const layer = Math.floor(i / GOAL); // after 12, wrap a second layer the other way
     const slant = layer % 2 ? -26 : 26;
-    const xs = [];
-    for (let x = X0 + band * bandW; x < X0 + (band + 1) * bandW - 0.5; x += STEP) xs.push(x + layer * 1.8);
-    xs.forEach((x, k) => {
+    const lines = [];
+    for (let x = X0 + band * bandW, k = 0; x < X0 + (band + 1) * bandW - 0.5; x += STEP, k++) {
+      const lx = x + layer * 1.8;
       const anim = i === animate ? ` class="sew" style="animation-delay:${(k * 0.09 + 0.2).toFixed(2)}s"` : '';
       lines.push(
-        `<line x1="${(x + slant).toFixed(1)}" y1="18" x2="${(x - slant).toFixed(1)}" y2="156" stroke="${c}" pathLength="1"${anim}/>`
+        `<line x1="${(lx + slant).toFixed(1)}" y1="18" x2="${(lx - slant).toFixed(1)}" y2="156" stroke="${c}" pathLength="1"${anim}/>`
       );
-    });
+    }
+    const cx = (X0 + (band + 0.5) * bandW).toFixed(1);
+    return `<g class="band" data-i="${i}" data-slot="${band}" data-cx="${cx}"><g clip-path="url(#${uid}-clip)">${lines.join('')}</g></g>`;
   });
 
   // Mane: one strand per friend, faint sketch strands for the rest.
@@ -81,7 +84,7 @@ export function horseSVG(colors, { animate = -1, uid = 'h' } = {}) {
     <g class="legs hind" fill="none" stroke-linecap="round">${LEGS.hind.map(limb).join('')}</g>
     <g class="legs front" fill="none" stroke-linecap="round">${LEGS.front.map((d, i) => limb(d, i + 1)).join('')}</g>
     <path d="${BODY}" class="body-fill"/>
-    <g clip-path="url(#${uid}-clip)" stroke-width="2.1" stroke-linecap="round">${lines.join('')}</g>
+    <g class="bands" stroke-width="2.1" stroke-linecap="round">${bands.join('')}</g>
     <path d="${BODY}" class="${n ? 'outline' : 'sketch'}" fill="none" stroke-width="${n ? 1.4 : 1.8}"/>
     <g class="mane" fill="none" stroke-linecap="round">${mane.join('')}</g>
     <circle cx="268" cy="50" r="2.6" class="eye"/>
@@ -90,3 +93,6 @@ export function horseSVG(colors, { animate = -1, uid = 'h' } = {}) {
   ${lead ? `<path class="lead" d="M227,150 C250,190 290,200 318,232" stroke="${lead}" pathLength="1"/>` : ''}
 </svg>`;
 }
+
+// Shapes reused by the particle board.
+export const SHAPES = { BODY, LEGS, TAIL };
