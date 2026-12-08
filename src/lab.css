@@ -1,0 +1,48 @@
+@import './style.css';
+
+.lab { position: relative; z-index: 1; max-width: 1080px; margin: 0 auto; padding: 4px 16px 64px; }
+.lab-intro { text-align: center; margin: 4px 0 26px; }
+.lab-intro h1 { font-size: clamp(32px, 7vw, 48px); letter-spacing: 0.08em; margin: 4px 0 6px; }
+.lab-sec { margin-bottom: 40px; }
+.lab-sec h2 { font-size: 22px; display: flex; align-items: center; gap: 10px; }
+.lab-sec h2 span { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--red); color: #fff; font-size: 15px; font-family: var(--sans); }
+.lab-desc { color: var(--ink2); font-size: 14px; margin: 4px 0 14px; }
+.ab { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 760px) { .ab { grid-template-columns: 1fr; } }
+.demo { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 16px; }
+.demo figcaption { align-self: stretch; font-size: 13px; color: var(--ink2); }
+.demo figcaption b { color: var(--ink); font-size: 15px; margin-right: 4px; }
+.demo.night { background: radial-gradient(90% 70% at 50% 45%, #232c46, var(--night)); border-radius: 6px; box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.5); }
+.demo.night figcaption { color: rgba(243, 235, 219, 0.65); }
+.demo.night figcaption b { color: var(--paper); }
+.btn.small { padding: 9px 18px; font-size: 14px; }
+.btn.dark { background: rgba(255, 255, 255, 0.1); color: var(--paper); box-shadow: 0 0 0 1px rgba(243, 235, 219, 0.2) inset; }
+.stage-box { width: 100%; cursor: pointer; }
+
+/* ---------- 2A. gooey ---------- */
+.goo-area { position: relative; width: 100%; height: 190px; display: grid; place-items: center; touch-action: none; }
+.goo-layer { position: absolute; inset: 0; filter: url(#goo-filter); }
+.goo-pill { position: absolute; left: 50%; top: 50%; width: 180px; height: 60px; border-radius: 30px; background: var(--red); transform: translate(-50%, -50%); }
+.goo-blob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%; background: var(--red); transition: scale 0.3s; }
+.goo-drop { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: var(--red); animation: drop 1s var(--ease) forwards; }
+.goo-label { position: relative; z-index: 1; width: 180px; height: 60px; border: 0; background: transparent; color: #fff; font: 600 18px var(--sans); letter-spacing: 0.12em; cursor: pointer; transition: transform 0.2s var(--spring); }
+.goo-label:active { transform: scale(0.94); }
+.goo-label.done { letter-spacing: 0.06em; }
+@keyframes drop {
+  0% { transform: translate(0, 0) scale(var(--s)); }
+  45% { transform: translate(var(--x), var(--y)) scale(var(--s)); }
+  100% { transform: translate(0, 0) scale(0.2); }
+}
+
+.hold-area { width: 100%; height: 190px; display: grid; place-items: center; }
+/* ---------- 3. particles ---------- */
+.pcanvas { width: 100%; aspect-ratio: 4 / 3; display: block; cursor: pointer; border-radius: 4px; }
+
+/* palette comparison */
+.ab.three { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 900px) { .ab.three { grid-template-columns: 1fr; } }
+.demo.current { box-shadow: 0 0 0 2px var(--red), 0 18px 40px -18px rgba(35, 31, 28, 0.35); }
+.demo figcaption em { font-style: normal; color: var(--red); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: center; font-size: 11px; color: var(--ink2); }
+.chips span { display: inline-flex; align-items: center; gap: 4px; }
+.chips i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }

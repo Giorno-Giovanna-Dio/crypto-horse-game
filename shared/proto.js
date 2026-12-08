@@ -4,8 +4,42 @@
 
 export const PROTO = 'crypto-horse:v1';
 export const GOAL = 12; // PIF12: twelve red threads
-export const COLORS = ['#c8312a', '#c99b4e', '#2f4a7a', '#3f7a5c', '#7a3f6b', '#d9692b', '#2a7a7a', '#231f1c'];
-export const COLOR_NAMES = ['朱紅', '金', '靛藍', '翠綠', '紫', '橘', '青', '墨'];
+// Thread palettes. "original" (many colours, one per friend) is what the game uses;
+// the warm ones stay as options in /lab.
+export const PALETTES = {
+  original: {
+    name: '繽紛 Original',
+    colors: ['#c8312a', '#c99b4e', '#2f4a7a', '#3f7a5c', '#7a3f6b', '#d9692b', '#2a7a7a', '#231f1c'],
+    names: ['朱紅', '金', '靛藍', '翠綠', '紫', '橘', '青', '墨'],
+  },
+  vermilion: {
+    name: '朱金 Vermilion & gold',
+    colors: ['#8f1d17', '#c8312a', '#e0533c', '#d9692b', '#e5913f', '#c99b4e', '#a8742f', '#6e3a2a'],
+    names: ['深朱', '朱紅', '珊瑚', '柿', '琥珀', '金', '赭', '栗'],
+  },
+  rouge: {
+    name: '胭脂 Rouge & apricot',
+    colors: ['#7c1a2a', '#a8293a', '#c94a48', '#de7562', '#eba184', '#d98f5c', '#b5634a', '#8a4a3c'],
+    names: ['絳', '胭脂', '海棠', '珊瑚粉', '杏', '橘杏', '赤陶', '豆沙'],
+  },
+  earth: {
+    name: '大地 Earth & clay',
+    colors: ['#8c3326', '#b4553a', '#c98a52', '#bfa069', '#8f6b3e', '#6b4636', '#a65a4e', '#d4ab7c'],
+    names: ['磚', '陶', '駝', '沙', '茶', '棕', '豆紅', '麥'],
+  },
+};
+export const PALETTE = 'original';
+export const COLORS = PALETTES[PALETTE].colors;
+export const COLOR_NAMES = PALETTES[PALETTE].names;
+// A colour from another palette keeps its slot (1st, 2nd, ...) in the current one.
+export const fixColor = (c) => {
+  if (COLORS.includes(c)) return c;
+  for (const p of Object.values(PALETTES)) {
+    const i = p.colors.indexOf(c);
+    if (i >= 0) return COLORS[i];
+  }
+  return COLORS[0];
+};
 
 export const msg = (kind, ...parts) => [PROTO, kind, ...parts].join('|');
 

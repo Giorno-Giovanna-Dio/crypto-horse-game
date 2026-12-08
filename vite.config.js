@@ -30,11 +30,14 @@ const devApi = {
 };
 
 export default defineConfig({
+  // Pin root and cache to this folder so the dev server works from any cwd.
+  root: import.meta.dirname,
+  cacheDir: resolve(import.meta.dirname, 'node_modules/.vite'),
   plugins: [devApi],
   server: { host: true },
   build: {
     rollupOptions: {
-      input: { main: resolve(import.meta.dirname, 'index.html'), board: resolve(import.meta.dirname, 'board.html') },
+      input: { main: resolve(import.meta.dirname, 'index.html'), board: resolve(import.meta.dirname, 'board.html'), lab: resolve(import.meta.dirname, 'lab.html') },
     },
   },
 });

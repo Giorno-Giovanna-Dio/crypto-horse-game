@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#e6dfd2" />
+    <title>動畫實驗室 Motion Lab</title>
+    <link rel="icon" href="/favicon.svg" />
+  </head>
+  <body class="lab-page">
+    <header class="top">
+      <a class="brand" href="/">PIF12</a>
+      <nav><a class="pill" href="/">回遊戲</a></nav>
+    </header>
+    <main class="lab">
+      <section class="lab-intro">
+        <p class="eyebrow">紅線馬 · 動畫實驗室 · Motion Lab</p>
+        <h1 class="serif">挑你喜歡的動畫</h1>
+        <p class="sub">已選 1A、2B、3B 並放進遊戲，配色維持原本的繽紛色。</p>
+        <p class="sub en">1A, 2B and 3B are in the game; colours stay the original multicolour set.</p>
+      </section>
+
+      <section class="lab-sec">
+        <h2 class="serif"><span>0</span>線的配色 Thread palette</h2>
+        <p class="lab-desc">遊戲使用「繽紛」原色（每位朋友一個顏色）。其他三組暖色系留在這裡當備選。<br /><span class="en">The game uses the original multicolour set. The three warm sets stay here as alternatives.</span></p>
+        <div class="ab" id="palettes"></div>
+      </section>
+
+      <section class="lab-sec">
+        <h2 class="serif"><span>1</span>拆線 Thread unravel</h2>
+        <p class="lab-desc">點一下馬，看看這匹馬是由哪些朋友的線組成的。再點一下收回。<br /><span class="en">Tap the horse to see whose threads it is made of. Tap again to wrap back.</span></p>
+        <div class="ab">
+          <figure class="demo paper" data-unravel="explode">
+            <figcaption><b>1A 爆炸圖</b> Exploded diagram — 各段往兩側展開，名字標在上下</figcaption>
+            <div class="stage-box"></div>
+            <button class="btn small">拆開 / 收回</button>
+          </figure>
+          <figure class="demo paper" data-unravel="peel">
+            <figcaption><b>1B 抽絲</b> Peel — 線段一條條飄起，像紙條被撕開</figcaption>
+            <div class="stage-box"></div>
+            <button class="btn small">拆開 / 收回</button>
+          </figure>
+        </div>
+      </section>
+
+      <section class="lab-sec">
+        <h2 class="serif"><span>2</span>綁上按鈕 Accept button</h2>
+        <p class="lab-desc">接受別人紅線時按的按鈕。手指移過去、按下去試試。<br /><span class="en">The button you press to accept a thread. Hover or drag near it, then press.</span></p>
+        <div class="ab">
+          <figure class="demo paper">
+            <figcaption><b>2A 黏液</b> Gooey — 紅色像墨水一樣被手指拉長，按下會濺開再合回</figcaption>
+            <div class="goo-area" id="goo">
+              <div class="goo-layer"><span class="goo-pill"></span><span class="goo-blob"></span></div>
+              <button class="goo-label">綁上</button>
+            </div>
+          </figure>
+          <figure class="demo paper">
+            <figcaption><b>2B 長按繞線</b> Hold to tie — 不黏但更安靜：按住，紅線繞按鈕一圈才算數（也防誤觸）</figcaption>
+            <div class="hold-area">
+              <button class="hold-btn" id="hold">
+                <svg viewBox="0 0 220 64" preserveAspectRatio="none" aria-hidden="true"><rect x="2" y="2" width="216" height="60" rx="30" pathLength="1" /></svg>
+                <span>按住綁上</span>
+              </button>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <section class="lab-sec">
+        <h2 class="serif"><span>3</span>粒子馬 Particle horse (big screen)</h2>
+        <p class="lab-desc">大螢幕上，每綁一條新紅線，全場的點會聚成一匹馬，再散回時鐘。<br /><span class="en">On the TV board, each new thread makes everyone's dots swarm into a horse, then return to the clock.</span></p>
+        <div class="ab">
+          <figure class="demo night">
+            <figcaption><b>3A 星點</b> Dots — 乾淨的點，聚合時像星座</figcaption>
+            <canvas class="pcanvas" data-trails="0"></canvas>
+            <button class="btn small dark">綁一條新紅線</button>
+          </figure>
+          <figure class="demo night">
+            <figcaption><b>3B 紅線拖尾</b> Thread trails — 每個點拖著一道紅線飛過去</figcaption>
+            <canvas class="pcanvas" data-trails="1"></canvas>
+            <button class="btn small dark">綁一條新紅線</button>
+          </figure>
+        </div>
+      </section>
+    </main>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <filter id="goo-filter">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="9" result="b" />
+        <feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" />
+      </filter>
+    </svg>
+    <script type="module" src="/src/lab.js"></script>
+  </body>
+</html>

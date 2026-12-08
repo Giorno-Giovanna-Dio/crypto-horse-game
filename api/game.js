@@ -4,7 +4,7 @@
 //   GET  ?a=board        -> everyone + every red thread (big screen)
 //   POST {action: register | request | respond | reset}
 import { store } from './_lib/store.js';
-import { COLORS, idFromPub, msg, verify } from '../shared/proto.js';
+import { COLORS, fixColor, idFromPub, msg, verify } from '../shared/proto.js';
 
 const SKEW = 10 * 60 * 1000; // signed timestamps must be within 10 minutes
 const json = (data, status = 200) =>
@@ -20,12 +20,29 @@ const bump = (...ids) => Promise.all([...ids.map((id) => store.incr(`ver:${id}`)
 
 const getPlayer = async (id) => parse(await store.get(`p:${id}`));
 const getPlayers = async (ids) => (await store.mget(ids.map((id) => `p:${id}`))).map(parse).filter(Boolean);
-const pub = (p) => p && { id: p.id, name: p.name, ask: p.ask, color: p.color, joined: p.joined, key: p.pub };
+const pub = (p) => p && { id: p.id, code: p.code, name: p.name, ask: p.ask, color: fixColor(p.color), joined: p.joined, key: p.pub };
+
+// Short number a person can read out and type by hand (plan B when the camera fails).
+// 3 digits while there is room, 4 digits if 3-digit numbers keep colliding.
+async function allocCode(id) {
+  for (let i = 0; i < 60; i++) {
+    const n = i < 40 ? 100 + Math.floor(Math.random() * 900) : 1000 + Math.floor(Math.random() * 9000);
+    if (await store.setnx(`code:${n}`, id)) return String(n);
+  }
+  return null;
+}
 
 export async function GET(request) {
   const q = new URL(request.url).searchParams;
   const a = q.get('a');
   const id = q.get('id') || '';
+
+  if (a === 'code') {
+    const c = String(q.get('c') || '').replace(/\D/g, '');
+    const owner = c && (await store.get(`code:${c}`));
+    const p = owner && (await getPlayer(owner));
+    return p ? json({ player: pub(p) }) : fail('no horse with that number', 404);
+  }
 
   if (a === 'ver') {
     const [v, b] = await store.mget([`ver:${id}`, 'ver:board']);
@@ -35,6 +52,11 @@ export async function GET(request) {
   if (a === 'me') {
     const me = await getPlayer(id);
     if (!me) return fail('not registered', 404);
+    if (!me.code) {
+      // Joined before short numbers existed: give them one now.
+      me.code = await allocCode(id);
+      await store.set(`p:${id}`, JSON.stringify(me));
+    }
     const friendIds = await store.smembers(`f:${id}`);
     const [friends, edges, inboxRaw, outRaw] = await Promise.all([
       getPlayers(friendIds),
@@ -67,7 +89,7 @@ export async function GET(request) {
       return [x, y, Number(at)];
     });
     return json({
-      players: players.map((p) => ({ id: p.id, name: p.name, color: p.color, joined: p.joined, n: count[p.id] || 0 })),
+      players: players.map((p) => ({ id: p.id, name: p.name, color: fixColor(p.color), joined: p.joined, n: count[p.id] || 0 })),
       edges: edges.sort((x, y) => x[2] - y[2]),
       v: Number(v) || 0,
       store: store.kind,
@@ -96,7 +118,8 @@ export async function POST(request) {
     const id = await idFromPub(key);
     if (!(await verify(key, msg('register', id, name, ask, color, ts), sig))) return fail('bad signature', 401);
     const old = await getPlayer(id);
-    const p = { id, pub: key, name, ask, color, joined: old?.joined || Date.now() };
+    const code = old?.code || (await allocCode(id));
+    const p = { id, code, pub: key, name, ask, color, joined: old?.joined || Date.now() };
     await store.set(`p:${id}`, JSON.stringify(p));
     await store.sadd('players', id);
     await bump(id);

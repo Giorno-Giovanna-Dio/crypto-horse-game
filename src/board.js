@@ -1,11 +1,39 @@
 import './board.css';
 import QRCode from 'qrcode';
+import { createSwarm } from './particles.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const known = new Set(); // edges already drawn, so only new ones animate
 let lastV = -1;
 let first = true;
+
+// 3B particle horse: on each new thread, everyone's dots swarm into a horse.
+let seats = []; // [{x, y, color}] in SVG units (viewBox -500..500)
+let seatEdges = []; // [[i, j]] into seats
+const web = $('.web');
+const canvas = document.createElement('canvas');
+canvas.className = 'swarm';
+web.appendChild(canvas);
+web.addEventListener('click', () => swarm.play()); // tap to replay, handy for demos
+const svgEl = $('#web');
+const swarm = createSwarm(canvas, {
+  trails: true,
+  homes() {
+    // SVG units -> canvas px (viewBox is 1000 wide, scaled to fit, centred).
+    const c = canvas.getBoundingClientRect(), r = svgEl.getBoundingClientRect();
+    const k = Math.min(r.width, r.height) / 1000;
+    const ox = r.left - c.left + r.width / 2, oy = r.top - c.top + r.height / 2;
+    return seats.map((p) => ({ x: ox + p.x * k, y: oy + p.y * k, color: p.color }));
+  },
+  edges: () => seatEdges,
+  onPhase(phase) {
+    if (phase === 'start') {
+      svgEl.classList.add('swarming');
+      setTimeout(() => svgEl.classList.remove('swarming'), 4200); // fade back in as the dots fly home
+    }
+  },
+});
 
 QRCode.toString(location.origin + '/', { type: 'svg', margin: 1, color: { dark: '#231f1cff', light: '#00000000' } }).then(
   (svg) => ($('#joinQR').innerHTML = svg)
@@ -24,6 +52,9 @@ function render({ players, edges }) {
     pos[p.id] = { x: Math.cos(a) * R, y: Math.sin(a) * R, a, p };
   });
   const byId = Object.fromEntries(players.map((p) => [p.id, p]));
+  seats = sorted.map((p) => ({ x: pos[p.id].x, y: pos[p.id].y, color: p.color }));
+  const seatIndex = Object.fromEntries(sorted.map((p, i) => [p.id, i]));
+  seatEdges = edges.filter(([x, y]) => x in seatIndex && y in seatIndex).map(([x, y]) => [seatIndex[x], seatIndex[y]]);
 
   const ticks = Array.from({ length: 12 }, (_, i) => {
     const a = (i / 12) * Math.PI * 2;
@@ -77,6 +108,8 @@ function render({ players, edges }) {
     f.classList.remove('on');
     void f.offsetWidth;
     f.classList.add('on');
+    // Let the new thread draw itself first, then the swarm.
+    setTimeout(() => swarm.play(), 1500);
   }
   first = false;
 }
