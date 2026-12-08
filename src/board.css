@@ -6,6 +6,8 @@ body.board-page::before { opacity: 0.6; }
 .b-top .brand { color: rgba(243, 235, 219, 0.6); }
 .b-title { text-align: center; }
 .b-title h1 { font-size: clamp(28px, 4vw, 44px); margin: 0; letter-spacing: 0.2em; }
+html[lang='en'] .b-title h1 { letter-spacing: 0.04em; }
+.b-nav .pill { white-space: nowrap; }
 .b-title p { margin: 0; color: rgba(243, 235, 219, 0.7); font-size: 14px; }
 .b-title b { color: #ff6a5c; font-family: var(--serif); font-size: 1.2em; }
 .pill.dark { background: rgba(255, 255, 255, 0.1); color: var(--paper); }
@@ -66,4 +68,14 @@ body.board-page::before { opacity: 0.6; }
   .node .n { font-size: 34px; }
   .b-top { gap: 8px; }
   .b-title h1 { letter-spacing: 0.08em; }
+  html[lang='en'] .b-title h1 { font-size: 22px; letter-spacing: 0.02em; }
+  .b-title { flex: 1; min-width: 0; } /* the title gives way first, so the header never widens the page */
+  .b-nav { gap: 6px; }
+  .b-nav .pill { padding: 6px 10px; font-size: 13px; }
+  .b-nav .lang-btn { min-width: 0; }
+}
+
+/* very narrow phones: the PIF12 link goes home, same as "My horse", so drop it to make room */
+@media (max-width: 380px) {
+  .b-top .brand { display: none; }
 }
