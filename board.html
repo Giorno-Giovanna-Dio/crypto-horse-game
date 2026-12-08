@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#151a2a" />
+    <title>紅線牆 Red Thread Board</title>
+    <link rel="icon" href="/favicon.svg" />
+  </head>
+  <body class="board-page">
+    <header class="b-top">
+      <a class="brand" href="/">PIF12</a>
+      <div class="b-title">
+        <h1>紅線牆</h1>
+        <p><b id="nThreads">0</b> 條紅線 · <b id="nHorses">0</b> 匹馬</p>
+      </div>
+      <a class="pill dark" href="/">我的馬</a>
+    </header>
+    <main class="b-main">
+      <div class="web"><svg id="web" viewBox="-500 -500 1000 1000" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <aside class="b-side">
+        <section class="rank">
+          <h2>誰綁最多 <span>Most threads</span></h2>
+          <ol id="rank"></ol>
+        </section>
+        <section class="join">
+          <div id="joinQR"></div>
+          <p>掃我加入<br /><span>Scan to join</span></p>
+        </section>
+      </aside>
+    </main>
+    <p id="feed" class="feed" aria-live="polite"></p>
+    <script type="module" src="/src/board.js"></script>
+  </body>
+</html>

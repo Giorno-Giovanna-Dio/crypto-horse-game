@@ -1,0 +1,169 @@
+// One small API for the whole game.
+//   GET  ?a=ver&id=X     -> cheap change counter (phones poll this)
+//   GET  ?a=me&id=X      -> my profile, friends, incoming/outgoing requests
+//   GET  ?a=board        -> everyone + every red thread (big screen)
+//   POST {action: register | request | respond | reset}
+import { store } from './_lib/store.js';
+import { COLORS, idFromPub, msg, verify } from '../shared/proto.js';
+
+const SKEW = 10 * 60 * 1000; // signed timestamps must be within 10 minutes
+const json = (data, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+  });
+const fail = (error, status = 400) => json({ error }, status);
+const parse = (s) => (s ? (typeof s === 'string' ? JSON.parse(s) : s) : null);
+const pair = (x, y) => (x < y ? [x, y] : [y, x]);
+const fresh = (ts) => Number.isFinite(ts) && Math.abs(Date.now() - ts) < SKEW;
+const bump = (...ids) => Promise.all([...ids.map((id) => store.incr(`ver:${id}`)), store.incr('ver:board')]);
+
+const getPlayer = async (id) => parse(await store.get(`p:${id}`));
+const getPlayers = async (ids) => (await store.mget(ids.map((id) => `p:${id}`))).map(parse).filter(Boolean);
+const pub = (p) => p && { id: p.id, name: p.name, ask: p.ask, color: p.color, joined: p.joined, key: p.pub };
+
+export async function GET(request) {
+  const q = new URL(request.url).searchParams;
+  const a = q.get('a');
+  const id = q.get('id') || '';
+
+  if (a === 'ver') {
+    const [v, b] = await store.mget([`ver:${id}`, 'ver:board']);
+    return json({ v: Number(v) || 0, b: Number(b) || 0 });
+  }
+
+  if (a === 'me') {
+    const me = await getPlayer(id);
+    if (!me) return fail('not registered', 404);
+    const friendIds = await store.smembers(`f:${id}`);
+    const [friends, edges, inboxRaw, outRaw] = await Promise.all([
+      getPlayers(friendIds),
+      store.mget(friendIds.map((f) => `edge:${pair(id, f).join(':')}`)),
+      store.hgetall(`req:${id}`),
+      store.hgetall(`out:${id}`),
+    ]);
+    const edgeBy = Object.fromEntries(edges.map(parse).filter(Boolean).map((e) => [e.a === id ? e.b : e.a, e]));
+    const inboxIds = Object.keys(inboxRaw);
+    const inboxPlayers = await getPlayers(inboxIds);
+    return json({
+      me: pub(me),
+      friends: friends
+        .map((f) => ({ ...pub(f), at: edgeBy[f.id]?.at || 0, proof: edgeBy[f.id] }))
+        .sort((x, y) => x.at - y.at),
+      inbox: inboxPlayers.map((p) => ({ ...pub(p), ...parse(inboxRaw[p.id]) })),
+      outgoing: Object.keys(outRaw),
+      v: Number(await store.get(`ver:${id}`)) || 0,
+    });
+  }
+
+  if (a === 'board') {
+    const [ids, edgeList, v] = await Promise.all([store.smembers('players'), store.smembers('edges'), store.get('ver:board')]);
+    const players = await getPlayers(ids);
+    const count = {};
+    const edges = edgeList.map((e) => {
+      const [x, y, at] = e.split('|');
+      count[x] = (count[x] || 0) + 1;
+      count[y] = (count[y] || 0) + 1;
+      return [x, y, Number(at)];
+    });
+    return json({
+      players: players.map((p) => ({ id: p.id, name: p.name, color: p.color, joined: p.joined, n: count[p.id] || 0 })),
+      edges: edges.sort((x, y) => x[2] - y[2]),
+      v: Number(v) || 0,
+      store: store.kind,
+    });
+  }
+
+  return fail('unknown action');
+}
+
+export async function POST(request) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return fail('bad json');
+  }
+  const { action } = body;
+
+  if (action === 'register') {
+    const { pub: key, ts, sig } = body;
+    const name = String(body.name || '').trim().slice(0, 20);
+    const ask = String(body.ask || '').trim().slice(0, 40);
+    const color = COLORS.includes(body.color) ? body.color : COLORS[0];
+    if (!key || !name) return fail('name required');
+    if (!fresh(ts)) return fail('clock skew');
+    const id = await idFromPub(key);
+    if (!(await verify(key, msg('register', id, name, ask, color, ts), sig))) return fail('bad signature', 401);
+    const old = await getPlayer(id);
+    const p = { id, pub: key, name, ask, color, joined: old?.joined || Date.now() };
+    await store.set(`p:${id}`, JSON.stringify(p));
+    await store.sadd('players', id);
+    await bump(id);
+    return json({ me: pub(p) });
+  }
+
+  if (action === 'request') {
+    const { from, to, ts, sig } = body;
+    if (!from || !to || from === to) return fail('cannot befriend yourself');
+    if (!fresh(ts)) return fail('clock skew');
+    const [pf, pt] = await Promise.all([getPlayer(from), getPlayer(to)]);
+    if (!pf) return fail('you are not registered', 404);
+    if (!pt) return fail('that horse does not exist', 404);
+    if (!(await verify(pf.pub, msg('request', from, to, ts), sig))) return fail('bad signature', 401);
+    if (await store.get(`edge:${pair(from, to).join(':')}`)) return json({ status: 'friends', to: pub(pt) });
+
+    // Both people scanned each other: two signed requests = mutual consent.
+    const reverse = parse(await store.hget(`req:${from}`, to));
+    if (reverse) {
+      await linkUp({ from: to, to: from, reqTs: reverse.ts, reqSig: reverse.sig, accTs: ts, accSig: sig, kind: 'mutual-request' });
+      return json({ status: 'friends', to: pub(pt) });
+    }
+    await store.hset(`req:${to}`, from, JSON.stringify({ ts, sig }));
+    await store.hset(`out:${from}`, to, String(ts));
+    await bump(from, to);
+    return json({ status: 'pending', to: pub(pt) });
+  }
+
+  if (action === 'respond') {
+    const { from, to, accept, ts, sig } = body; // `to` is the responder
+    const req = parse(await store.hget(`req:${to}`, from));
+    if (!req) return fail('request not found', 404);
+    if (accept) {
+      const pt = await getPlayer(to);
+      if (!fresh(ts)) return fail('clock skew');
+      if (!(await verify(pt.pub, msg('accept', from, to, req.ts, ts), sig))) return fail('bad signature', 401);
+      await linkUp({ from, to, reqTs: req.ts, reqSig: req.sig, accTs: ts, accSig: sig, kind: 'request-accept' });
+    } else {
+      await Promise.all([store.hdel(`req:${to}`, from), store.hdel(`out:${from}`, to)]);
+      await bump(from, to);
+    }
+    return json({ ok: true });
+  }
+
+  if (action === 'reset') {
+    if (!process.env.ADMIN_KEY || body.key !== process.env.ADMIN_KEY) return fail('nope', 403);
+    await store.flush();
+    return json({ ok: true });
+  }
+
+  return fail('unknown action');
+}
+
+// Store the red thread with both signatures so anyone can re-check it later.
+async function linkUp({ from, to, reqTs, reqSig, accTs, accSig, kind }) {
+  const [a, b] = pair(from, to);
+  const at = Date.now();
+  const edge = { a, b, from, to, reqTs, reqSig, accTs, accSig, kind, at };
+  await store.set(`edge:${a}:${b}`, JSON.stringify(edge));
+  await Promise.all([
+    store.sadd(`f:${from}`, to),
+    store.sadd(`f:${to}`, from),
+    store.sadd('edges', `${a}|${b}|${at}`),
+    store.hdel(`req:${to}`, from),
+    store.hdel(`out:${from}`, to),
+    store.hdel(`req:${from}`, to),
+    store.hdel(`out:${to}`, from),
+  ]);
+  await bump(from, to);
+}

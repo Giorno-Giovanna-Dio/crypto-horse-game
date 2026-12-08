@@ -1,0 +1,95 @@
+import './board.css';
+import QRCode from 'qrcode';
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const known = new Set(); // edges already drawn, so only new ones animate
+let lastV = -1;
+let first = true;
+
+QRCode.toString(location.origin + '/', { type: 'svg', margin: 1, color: { dark: '#231f1cff', light: '#00000000' } }).then(
+  (svg) => ($('#joinQR').innerHTML = svg)
+);
+
+function render({ players, edges }) {
+  $('#nThreads').textContent = edges.length;
+  $('#nHorses').textContent = players.length;
+
+  // Players sit around a clock face, like the 12:12 scene in the invitation.
+  const sorted = [...players].sort((a, b) => a.joined - b.joined);
+  const R = 380;
+  const pos = {};
+  sorted.forEach((p, i) => {
+    const a = (i / Math.max(sorted.length, 1)) * Math.PI * 2 - Math.PI / 2;
+    pos[p.id] = { x: Math.cos(a) * R, y: Math.sin(a) * R, a, p };
+  });
+  const byId = Object.fromEntries(players.map((p) => [p.id, p]));
+
+  const ticks = Array.from({ length: 12 }, (_, i) => {
+    const a = (i / 12) * Math.PI * 2;
+    return `<line x1="${Math.cos(a) * 440}" y1="${Math.sin(a) * 440}" x2="${Math.cos(a) * 460}" y2="${Math.sin(a) * 460}" class="tick"/>`;
+  }).join('');
+
+  const fresh = [];
+  const threads = edges
+    .filter(([x, y]) => pos[x] && pos[y])
+    .map(([x, y, at]) => {
+      const k = x + y;
+      const isNew = !known.has(k) && !first;
+      known.add(k);
+      if (isNew) fresh.push([x, y]);
+      const A = pos[x], B = pos[y];
+      const d = `M${A.x.toFixed(1)},${A.y.toFixed(1)} Q${((A.x + B.x) * 0.18).toFixed(1)},${((A.y + B.y) * 0.18).toFixed(1)} ${B.x.toFixed(1)},${B.y.toFixed(1)}`;
+      return `<path d="${d}" class="thread${isNew ? ' new' : ''}" pathLength="1"/>`;
+    })
+    .join('');
+
+  const max = Math.max(1, ...players.map((p) => p.n));
+  const nodes = sorted
+    .map((p) => {
+      const { x, y, a } = pos[p.id];
+      const r = 7 + (p.n / max) * 10;
+      const lx = Math.cos(a) * (R + 26 + r), ly = Math.sin(a) * (R + 26 + r);
+      const anchor = Math.abs(Math.cos(a)) < 0.3 ? 'middle' : Math.cos(a) > 0 ? 'start' : 'end';
+      const hot = fresh.some(([u, v]) => u === p.id || v === p.id);
+      return `<g class="node${hot ? ' hot' : ''}">
+        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${p.color}"/>
+        <text x="${lx.toFixed(1)}" y="${(ly + 6).toFixed(1)}" text-anchor="${anchor}">${esc(p.name)}<tspan dx="6" class="n">${p.n}</tspan></text>
+      </g>`;
+    })
+    .join('');
+
+  $('#web').innerHTML = `
+    <circle r="460" class="rim"/><circle r="430" class="rim2"/>${ticks}
+    <text y="-6" class="clock">${edges.length}</text><text y="34" class="clock-sub">條紅線 threads</text>
+    ${threads}${nodes}`;
+
+  $('#rank').innerHTML = [...players]
+    .sort((a, b) => b.n - a.n || a.joined - b.joined)
+    .slice(0, 10)
+    .map((p) => `<li style="--c:${p.color}"><span>${esc(p.name)}</span><b>${p.n}</b></li>`)
+    .join('');
+
+  if (fresh.length) {
+    const [x, y] = fresh[fresh.length - 1];
+    const f = $('#feed');
+    f.textContent = `${byId[x]?.name} × ${byId[y]?.name} 綁上紅線`;
+    f.classList.remove('on');
+    void f.offsetWidth;
+    f.classList.add('on');
+  }
+  first = false;
+}
+
+async function tick() {
+  try {
+    const { b } = await (await fetch('/api/game?a=ver&id=board')).json();
+    if (b !== lastV) {
+      const data = await (await fetch('/api/game?a=board')).json();
+      lastV = data.v;
+      render(data);
+    }
+  } catch { /* keep trying */ }
+  setTimeout(tick, 3000);
+}
+tick();
